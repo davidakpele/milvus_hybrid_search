@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hybrid Search - Milvus Demo</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Custom CSS -->
+    <style>
+        /* Import Inter font */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        
+        /* CSS Variables for consistent theming */
+        :root {
+            --primary-bg: #0d1117;
+            --card-bg: #161b22;
+            --accent-color: #10b981;
+            --accent-hover: #059669;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --border-hover: #475569;
+            --shadow-color: rgba(0, 0, 0, 0.3);
+            --gradient-start: #facc15;
+            --gradient-end: #ef4444;
+        }
+        
+        /* Base styles */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--primary-bg);
+            color: var(--text-secondary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 3px;
+            line-height: 1.6;
+        }
+        
+        /* Top accent bar with gradient animation */
+        .top-accent-bar {
+            height: 3px;
+            background: linear-gradient(to right, var(--gradient-start), var(--gradient-end));
+            width: 100%;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 10;
+            animation: gradientShift 8s ease infinite;
+            background-size: 200% 200%;
+        }
+        
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        /* Example buttons with enhanced styling */
+        .example-btn {
+            background-color: rgba(19, 23, 32, 0.8);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 9999px;
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            font-weight: 400;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            white-space: nowrap;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .example-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transition: left 0.5s;
+        }
+        
+        .example-btn:hover {
+            background-color: rgba(31, 36, 46, 0.9);
+            border-color: var(--border-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px var(--shadow-color);
+        }
+        
+        .example-btn:hover::before {
+            left: 100%;
+        }
+        
+        .example-btn.is-selected {
+            background-color: var(--accent-color);
+            border-color: var(--accent-color);
+            color: white;
+            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+            transform: translateY(-2px);
+        }
+        
+        .content-area {
+            max-width: 900px;
+            width: 100%;
+            padding: 0 1rem;
+        }
+        
+        main {
+            flex-grow: 1;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+        
+        /* Enhanced navbar styling */
+        header {
+            border-bottom: 1px solid var(--border-color);
+            backdrop-filter: blur(10px);
+            background-color: rgba(13, 17, 23, 0.8);
+        }
+        
+        /* Logo styling with subtle animation */
+        .logo {
+            transition: transform 0.3s ease;
+        }
+        
+        .logo:hover {
+            transform: scale(1.05);
+        }
+        
+        /* Main title with gradient text */
+        .main-title {
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-color) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+        }
+        
+        /* Search card with enhanced styling */
+        .search-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 10px 25px -5px var(--shadow-color);
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+        
+        .search-card:hover {
+            box-shadow: 0 20px 40px -10px var(--shadow-color);
+            transform: translateY(-2px);
+        }
+        
+        /* Input field styling */
+        .query-input {
+            background-color: var(--primary-bg);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 0.75rem 1rem;
+            font-size: 1.125rem;
+            transition: all 0.3s ease;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .query-input:focus {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2), inset 0 2px 4px rgba(0, 0, 0, 0.1);
+            outline: none;
+        }
+        
+        .query-input::placeholder {
+            color: var(--text-muted);
+        }
+        
+        /* Search button with enhanced styling */
+        .search-button {
+            background: linear-gradient(135deg, var(--accent-color) 0%, var(--accent-hover) 100%);
+            color: white;
+            font-weight: 500;
+            padding: 0.5rem 1.5rem;
+            border-radius: 0.5rem;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(16, 185, 129, 0.3);
+            display: flex;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .search-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .search-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(16, 185, 129, 0.4);
+        }
+        
+        .search-button:hover::before {
+            left: 100%;
+        }
+        
+        .search-button:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        /* Loading spinner animation */
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .loading-spinner {
+            animation: spin 1s linear infinite;
+        }
+        
+        /* Search results styling */
+        .search-results {
+            transition: all 0.3s ease;
+        }
+        
+        .result-card {
+            background-color: rgba(30, 35, 41, 0.8);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+        
+        .result-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px var(--shadow-color);
+            border-color: var(--accent-color);
+        }
+        
+        .result-title {
+            color: var(--accent-color);
+            font-weight: 600;
+            transition: color 0.3s ease;
+        }
+        
+        .result-title:hover {
+            color: var(--accent-hover);
+        }
+        
+        /* Message box styling */
+        .message-box {
+            transition: all 0.3s ease;
+            opacity: 0;
+        }
+        
+        .message-box.show {
+            opacity: 1;
+        }
+        
+        /* Link styling */
+        a {
+            color: #60a5fa;
+            transition: color 0.3s ease;
+            border-bottom: 1px solid rgba(96, 165, 250, 0.3);
+        }
+        
+        a:hover {
+            color: #93c5fd;
+            border-bottom-color: rgba(147, 197, 253, 0.5);
+        }
+        
+        /* Responsive adjustments */
+        @media (max-width: 640px) {
+            .content-area {
+                padding: 0 0.5rem;
+            }
+            
+            .search-card {
+                padding: 1rem;
+            }
+            
+            .main-title {
+                font-size: 2rem;
+            }
+        }
+        
+        /* Focus states for accessibility */
+        button:focus, input:focus {
+            outline: 2px solid var(--accent-color);
+            outline-offset: 2px;
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: var(--primary-bg);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--border-hover);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Accent Bar -->
+    <div class="top-accent-bar"></div>
+
+    <!-- Navbar -->
+    <header class="pt-6 pb-4 px-4 sm:px-8 w-full">
+        <div class="flex items-center justify-between content-area mx-auto">
+            <!-- Logo: Milvus (Green eye icon in image) -->
+            <div class="flex items-center space-x-2 logo">
+                <svg class="w-6 h-6 text-green-400" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
+                    <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd" />
+                </svg>
+                <span class="text-xl font-semibold text-white">milvus</span>
+            </div>
+
+            <!-- Right Icons (Three Dots Menu) -->
+            <div class="flex items-center text-gray-400">
+                <button class="p-2 hover:text-white rounded-full transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-green-400">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="py-10">
+        <div class="content-area">
+            
+            <!-- Hybrid Search Title -->
+            <h1 class="text-4xl sm:text-5xl font-extrabold mb-6 text-center mt-6 main-title">
+                Hybrid Search
+            </h1>
+
+            <!-- Description -->
+            <p class="text-base text-gray-300 mb-8 max-w-2xl mx-auto text-center leading-relaxed">
+                This demo uses BGE-M3 for Dense, Sparse, and Hybrid searches, balancing semantic context and keyword 
+                matching. To learn more, check out our 
+                <a href="#" class="font-medium">tutorial here!</a>
+            </p>
+
+            <!-- Example Queries -->
+            <div class="max-w-3xl mx-auto mt-10">
+                <p class="text-gray-400 text-sm mb-3 text-center">Try with examples:</p>
+                <div class="flex flex-wrap gap-3 justify-center">
+                    <button class="example-btn" data-query="Why do we need study?">Why do we need study?</button>
+                    <button class="example-btn" data-query="How to study machine learning?">How to study machine learning?</button>
+                    <button class="example-btn" data-query="What is information retrieval?">What is information retrieval?</button>
+                </div>
+            </div>
+
+            <!-- Search Card -->
+            <div class="search-card mt-8 max-w-3xl mx-auto">
+                <label for="query-input" class="text-gray-300 text-base font-medium block mb-3">
+                    Enter your query:
+                </label>
+                
+                <!-- Query Input -->
+                <input 
+                    type="text" 
+                    id="query-input" 
+                    placeholder="Type your search query..."
+                    class="query-input w-full mb-5"
+                >
+
+                <!-- Search Button and Message Box -->
+                <div class="flex justify-between items-center">
+                    <button 
+                        id="search-button"
+                        class="search-button"
+                    >
+                        <span id="search-text">Search</span>
+                        <!-- Loading Spinner: Hidden by default -->
+                        <svg id="loading-spinner" class="loading-spinner -ml-1 mr-1 h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </button>
+                    <!-- Message Box for feedback -->
+                    <p id="search-message" class="message-box text-sm text-yellow-400"></p>
+                </div>
+            </div>
+
+            <!-- Search Results Container (New element) -->
+            <div id="search-results" class="max-w-3xl mx-auto mt-8 hidden w-full search-results">
+                <!-- Results will be dynamically injected here by the script -->
+            </div>
+
+        </div>
+    </main>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const queryInput = document.getElementById('query-input');
+            const searchButton = document.getElementById('search-button');
+            const searchText = document.getElementById('search-text');
+            const loadingSpinner = document.getElementById('loading-spinner');
+            const exampleButtons = document.querySelectorAll('.example-btn');
+            const searchMessage = document.getElementById('search-message');
+            const searchResults = document.getElementById('search-results');
+
+            let isLoading = false;
+
+            // Function to display a temporary message instead of alert()
+            function showMessage(message, type = 'text-yellow-400') {
+                clearTimeout(window.messageTimeout);
+
+                searchMessage.textContent = message;
+                searchMessage.className = `message-box text-sm ${type} show`;
+                
+                window.messageTimeout = setTimeout(() => {
+                    searchMessage.className = `message-box text-sm ${type}`;
+                }, 3000);
+            }
+
+            // Function to handle loading state: disables button and shows spinner
+            function setLoading(loading) {
+                isLoading = loading;
+                searchButton.disabled = loading;
+                searchButton.classList.toggle('opacity-50', loading);
+                searchButton.classList.toggle('cursor-not-allowed', loading);
+                
+                loadingSpinner.classList.toggle('hidden', !loading);
+                searchText.textContent = loading ? 'Searching...' : 'Search';
+            }
+
+            // Mock Search Function to simulate an API call
+            function performSearch(query) {
+                setLoading(true);
+                searchResults.classList.add('hidden'); // Hide old results
+
+                // Simulate API call delay (e.g., 2 seconds)
+                setTimeout(() => {
+                    setLoading(false);
+                    
+                    // Mock Result Data
+                    const mockResults = [
+                        { title: "Understanding BGE-M3 for Hybrid Search", snippet: "BGE-M3 model unifies dense, sparse, and multi-vector representations into a single embedding space, allowing for superior retrieval performance..." },
+                        { title: "Milvus Documentation: Hybrid Search", snippet: "Learn how to use Milvus to leverage BGE-M3's capabilities for high-performance vector and keyword search simultaneously." },
+                        { title: "Tutorial: Getting Started with Vector Databases", snippet: "A step-by-step guide to setting up Milvus and indexing your first dataset for vector similarity search." }
+                    ];
+
+                    let resultsHtml = '';
+                    if (query === 'Why do we need study?') {
+                         resultsHtml = `
+                            <div class="result-card">
+                                <h3 class="text-lg font-semibold result-title">Result for: ${query}</h3>
+                                <p class="text-gray-400 mt-2">Hybrid Search shows that studying is crucial for developing critical thinking, expanding knowledge horizons, and securing future opportunities by combining semantic and keyword matching.</p>
+                            </div>
+                        `;
+                    } else {
+                        // Display generic results for other queries
+                        resultsHtml = mockResults.map((result, index) => `
+                            <div class="result-card">
+                                <a href="#" class="result-title text-lg block">${index + 1}. ${result.title}</a>
+                                <p class="text-gray-400 mt-2 text-sm">${result.snippet}</p>
+                            </div>
+                        `).join('');
+                    }
+
+                    document.getElementById('search-results').innerHTML = `<h2 class="text-xl font-bold text-white mb-4 border-b border-gray-700 pb-2">Search Results for "${query}"</h2>${resultsHtml}`;
+                    searchResults.classList.remove('hidden');
+
+                    showMessage('Search complete!', 'text-green-400');
+
+                }, 2000); // 2 second delay to simulate loading
+            }
+
+
+            // Handle example button clicks: populate input and toggle selection
+            exampleButtons.forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const query = button.getAttribute('data-query');
+                    queryInput.value = query;
+                    searchResults.classList.add('hidden'); // Clear previous results when setting a new query
+                    showMessage(`Query set: "${query}"`, 'text-green-400');
+                    
+                    // Clear selection from all buttons
+                    exampleButtons.forEach(btn => btn.classList.remove('is-selected'));
+                    // Add selection to the clicked button
+                    e.currentTarget.classList.add('is-selected');
+                });
+            });
+
+            // Handle main search button click
+            searchButton.addEventListener('click', () => {
+                if (isLoading) return; // Prevent search if already loading
+                
+                const query = queryInput.value.trim();
+                if (query) {
+                    // Clear selection when manually searching
+                    exampleButtons.forEach(btn => btn.classList.remove('is-selected'));
+                    performSearch(query);
+                } else {
+                    searchResults.classList.add('hidden');
+                    showMessage('Please enter a query.', 'text-red-400');
+                }
+            });
+            
+            // Add Enter key support for the search input
+            queryInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && !isLoading) {
+                    searchButton.click();
+                }
+            });
+        });
+    </script>
+
+</body>
+</html>
